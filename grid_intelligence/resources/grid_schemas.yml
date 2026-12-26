@@ -1,0 +1,23 @@
+# Um schema por camada. O catalogo (${var.catalog}) ja existe: o bundle nao o cria.
+resources:
+  schemas:
+    raw:
+      catalog_name: ${var.catalog}
+      name: raw
+    bronze:
+      catalog_name: ${var.catalog}
+      name: bronze
+    silver:
+      catalog_name: ${var.catalog}
+      name: silver
+    gold:
+      catalog_name: ${var.catalog}
+      name: gold
+      comment: Entregas de negocio da Grid Intelligence. A saida de perdas e prioridade de inspecao, nunca rotulo de fraude, furto ou culpa.
+
+  volumes:
+    landing:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.raw.name}
+      name: landing
+      volume_type: MANAGED
