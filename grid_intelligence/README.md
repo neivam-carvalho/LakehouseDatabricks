@@ -46,6 +46,17 @@ databricks fs cp -r landing dbfs:/Volumes/grid_dev/raw/landing \
   --overwrite --profile grid_intelligence
 ```
 
+### Rodar tudo
+
+```bash
+databricks bundle deploy -t dev --profile grid_intelligence
+databricks bundle run grid_intelligence_job -t dev --profile grid_intelligence
+```
+
+O job roda o pipeline, reaplica a column mask em `bronze.chamados` e recria a metric view
+`gold.continuidade_metricas`. Rodar so o pipeline com full refresh deixa `bronze.chamados`
+sem mascara ate o proximo job.
+
 ## Getting started
 
 Choose how you want to work on this project:
