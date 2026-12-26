@@ -18,3 +18,6 @@ resources:
         volume_landing: /Volumes/${var.catalog}/${resources.schemas.raw.name}/${resources.volumes.landing.name}
         # Limiar regulatorio da RN-01, usado a partir da silver.
         duracao_minima_interrupcao_min: "3"
+        # Prioridade de inspecao (RN-06): queda contra o proprio baseline e faixa de estabilidade do conjunto.
+        limiar_queda_consumo: "0.30"
+        faixa_estabilidade_conjunto: "0.10"

@@ -20,6 +20,9 @@ sync:
 variables:
   catalog:
     description: The catalog to use
+  warehouse_id:
+    description: SQL warehouse das sql_task (databricks warehouses list)
+    default: e85ec15eca14e3f0
 
 targets:
   dev:
