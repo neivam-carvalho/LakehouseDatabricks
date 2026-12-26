@@ -7,17 +7,19 @@ bundle:
 include:
   - resources/*.yml
 
-artifacts:
-  python_artifact:
-    type: whl
-    build: uv build --wheel
+experimental:
+  # O isolamento entre ambientes e feito pelo catalogo, nao pelo nome do schema.
+  skip_name_prefix_for_schema: true
+
+# landing/ sobe para o volume via `databricks fs cp`, nao para o workspace.
+sync:
+  exclude:
+    - landing/**
 
 # Variable declarations. These variables are assigned in the dev/prod targets below.
 variables:
   catalog:
     description: The catalog to use
-  schema:
-    description: The schema to use
 
 targets:
   dev:
@@ -30,8 +32,7 @@ targets:
     workspace:
       host: https://dbc-32538e40-3722.cloud.databricks.com?w=7474644441900896
     variables:
-      catalog: workspace
-      schema: dev
+      catalog: grid_dev
   prod:
     mode: production
     workspace:
@@ -39,8 +40,7 @@ targets:
       # We explicitly deploy to /Workspace/Users/go@icareer.me to make sure we only have a single copy.
       root_path: /Workspace/Users/go@icareer.me/.bundle/${bundle.name}/${bundle.target}
     variables:
-      catalog: workspace
-      schema: prod
+      catalog: grid_intelligence
     permissions:
       - user_name: go@icareer.me
         level: CAN_MANAGE
