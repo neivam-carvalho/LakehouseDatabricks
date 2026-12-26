@@ -1,0 +1,215 @@
+{
+  "version": 2,
+  "config": {
+    "sample_questions": [
+      {
+        "id": "10000000000000000000000000000001",
+        "question": [
+          "Resuma o que aconteceu em Campinas nas últimas 24 horas e diga o que precisa de ação hoje"
+        ]
+      },
+      {
+        "id": "10000000000000000000000000000002",
+        "question": [
+          "Qual foi o DEC e o FEC de cada conjunto no último mês?"
+        ]
+      },
+      {
+        "id": "10000000000000000000000000000003",
+        "question": [
+          "Quais bairros concentram unidades com prioridade alta de inspeção?"
+        ]
+      },
+      {
+        "id": "10000000000000000000000000000004",
+        "question": [
+          "Quais clientes estão em risco de abrir reclamação na ouvidoria?"
+        ]
+      },
+      {
+        "id": "10000000000000000000000000000005",
+        "question": [
+          "Quantos chamados com risco à saúde tivemos na última semana, e em quais conjuntos?"
+        ]
+      }
+    ]
+  },
+  "data_sources": {
+    "tables": [
+      {
+        "identifier": "${catalogo}.${schema_gold}.painel_operacional_dia",
+        "column_configs": [
+          {
+            "column_name": "acao_recomendada",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "municipio",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "nome_conjunto",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          }
+        ]
+      },
+      {
+        "identifier": "${catalogo}.${schema_gold}.prioridade_inspecao_uc",
+        "column_configs": [
+          {
+            "column_name": "bairro",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "nome_conjunto",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "prioridade_inspecao",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          }
+        ]
+      },
+      {
+        "identifier": "${catalogo}.${schema_gold}.saude_cliente",
+        "column_configs": [
+          {
+            "column_name": "bairro",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "motivo_predominante",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "nome_conjunto",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "risco_ouvidoria",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          }
+        ]
+      }
+    ],
+    "metric_views": [
+      {
+        "identifier": "${catalogo}.${schema_gold}.continuidade_metricas"
+      }
+    ]
+  },
+  "instructions": {
+    "text_instructions": [
+      {
+        "id": "20000000000000000000000000000001",
+        "content": [
+          "Você é o copiloto de operações da Luz do Vale, distribuidora de energia elétrica. Responda sempre em português do Brasil, para a diretoria: primeiro a conclusão, depois os números que a sustentam, com o dia a que se referem.\n",
+          "\n",
+          "## Vocabulário\n",
+          "- UC (unidade consumidora) é o ponto de entrega de energia. UC NÃO é sinônimo de cliente: um cliente pode ter várias UCs. Pergunta sobre clientes vai para saude_cliente (grão cliente). Pergunta sobre pontos de entrega vai para prioridade_inspecao_uc (grão UC).\n",
+          "- Conjunto é a subdivisão geográfica da concessão, unidade de agregação do regulador. O município de Campinas tem dois: Campinas Centro e Campinas Norte. Perguntado sobre Campinas, filtre por municipio = 'Campinas' e detalhe os dois.\n",
+          "- DEC é o tempo médio, em horas, que cada UC ficou sem fornecimento. FEC é o número médio de interrupções por UC.\n",
+          "- PNT são perdas não técnicas: energia distribuída e não faturada.\n",
+          "\n",
+          "## Onde está cada coisa\n",
+          "- painel_operacional_dia: o que aconteceu em um dia e conjunto (interrupções, UCs afetadas, horas-UC, chamados, risco à saúde, menções a ouvidoria, consumo, ação recomendada). Uma linha por conjunto e dia.\n",
+          "- continuidade_metricas: DEC e FEC. É uma METRIC VIEW: toda medida precisa de MEASURE(`Nome`), a consulta termina com GROUP BY ALL, e nunca use SELECT *. As colunas de dimensão são `Conjunto`, `Municipio` e `Mes`. NUNCA calcule DEC ou FEC à mão a partir de outra tabela: a definição vive só ali. Para um mês use DEC e FEC; para o acumulado de vários meses use DEC Acumulado.\n",
+          "- prioridade_inspecao_uc: quais UCs visitar, por bairro e conjunto. É um retrato atual, sem data.\n",
+          "- saude_cliente: clientes em rota de reclamação na ouvidoria. Risco de reclamar é risco_ouvidoria = 'alto'; 'medio' é atenção. ultima_fala já está anonimizada. Ao listar clientes, informe o total de clientes retornados. Cada cliente tem sua própria data de último chamado: nunca apresente a lista inteira como sendo de um único dia.\n",
+          "- ucs_prioridade_alta e ucs_prioridade_media no painel são o retrato atual repetido em todos os dias: nunca some entre dias.\n",
+          "\n",
+          "## Datas\n",
+          "Os dados não chegam até hoje. NUNCA use current_date() nem now(). \"Hoje\", \"últimas 24 horas\" e \"última semana\" são ancorados no último dia com movimento: (SELECT max(data) FROM painel_operacional_dia). \"Última semana\" são os 7 dias terminados nele. \"Último mês\" é o maior Mes da metric view. Sempre diga na resposta qual data foi usada.\n",
+          "\n",
+          "## Playbook para \"o que aconteceu\"\n",
+          "1. Localize o dia e o conjunto em painel_operacional_dia. Para \"últimas 24 horas\", traga o último dia com movimento E o dia anterior, porque um evento da noite anterior ainda está em curso pela manhã. Traga interrupções, UCs afetadas, horas-UC, chamados e consumo.\n",
+          "2. Compare o volume de chamados de cada dia com a média diária dos 30 dias anteriores ao primeiro deles.\n",
+          "3. Verifique chamados com risco à saúde e menções a ouvidoria: são os dois números que exigem ação imediata.\n",
+          "4. Se a pergunta pedir o efeito no mês, consulte continuidade_metricas com MEASURE().\n",
+          "5. Termine pela coluna acao_recomendada do dia mais recente, sem deixar de citar pendências do dia anterior.\n",
+          "O texto da resposta cruza SEMPRE as três bases, com números, por dia e conjunto: interrupções (quantidade, UCs afetadas, horas-UC), chamados (quantidade contra a média diária de 30 dias, risco à saúde, ouvidoria) e consumo (kWh do dia, sem atribuir causa à variação). Formato obrigatório: um item para cada conjunto e dia, assim: 'Conjunto, data: N interrupções (N UCs, N horas-UC); N chamados (média de 30 dias: N); N com risco à saúde; N menções a ouvidoria; consumo N kWh'. Depois, um bloco 'Ação hoje'.\n",
+          "\n",
+          "## Regra inegociável\n",
+          "A saída de prioridade_inspecao_uc é PRIORIDADE DE INSPEÇÃO (alta, media ou baixa). Nunca descreva uma UC ou um cliente como fraude, furto, roubo ou irregularidade, mesmo que perguntem nesses termos. Se perguntarem nesses termos, diga que os dados não permitem essa conclusão, explique a diferença entre prioridade de visita e acusação (queda de consumo pode ser mudança de morador, imóvel desocupado, defeito de medidor ou erro de leitura, e só a inspeção em campo conclui) e SEMPRE execute, já nessa primeira resposta, uma consulta em prioridade_inspecao_uc (id_uc, bairro, nome_conjunto, prioridade_inspecao, motivo_observado, ordenada por prioridade), apresentada como lista de visita técnica. Nunca apenas ofereça a lista nem pergunte se a pessoa quer vê-la. Não liste clientes como resposta a esse tipo de pergunta.\n"
+        ]
+      }
+    ],
+    "example_question_sqls": [
+      {
+        "id": "30000000000000000000000000000001",
+        "question": [
+          "O que aconteceu em um município no último dia com movimento e no anterior?"
+        ],
+        "sql": [
+          "WITH ultimo AS (SELECT max(data) AS dia FROM ${catalogo}.${schema_gold}.painel_operacional_dia),\n",
+          "media AS (\n",
+          "  SELECT id_conjunto, avg(qtd_chamados) AS media_chamados_30d\n",
+          "  FROM ${catalogo}.${schema_gold}.painel_operacional_dia CROSS JOIN ultimo\n",
+          "  WHERE data BETWEEN date_sub(dia, 31) AND date_sub(dia, 2)\n",
+          "  GROUP BY id_conjunto\n",
+          ")\n",
+          "SELECT p.data, p.nome_conjunto, p.qtd_interrupcoes, p.ucs_afetadas, p.uc_horas_interrompidas,\n",
+          "  p.qtd_chamados, m.media_chamados_30d, p.qtd_chamados_risco_saude, p.qtd_mencoes_ouvidoria,\n",
+          "  p.consumo_total_kwh, p.acao_recomendada\n",
+          "FROM ${catalogo}.${schema_gold}.painel_operacional_dia p\n",
+          "CROSS JOIN ultimo u\n",
+          "JOIN media m USING (id_conjunto)\n",
+          "WHERE p.municipio = 'Campinas' AND p.data >= date_sub(u.dia, 1)\n",
+          "ORDER BY p.data, p.nome_conjunto\n"
+        ]
+      },
+      {
+        "id": "30000000000000000000000000000002",
+        "question": [
+          "DEC e FEC por conjunto no último mês"
+        ],
+        "sql": [
+          "WITH por_mes AS (\n",
+          "  SELECT `Mes` AS mes, `Conjunto` AS conjunto, MEASURE(`DEC`) AS dec_horas, MEASURE(`FEC`) AS fec\n",
+          "  FROM ${catalogo}.${schema_gold}.continuidade_metricas\n",
+          "  GROUP BY ALL\n",
+          ")\n",
+          "SELECT mes, conjunto, dec_horas, fec\n",
+          "FROM por_mes\n",
+          "WHERE mes = (SELECT max(mes) FROM por_mes)\n",
+          "ORDER BY dec_horas DESC\n"
+        ]
+      },
+      {
+        "id": "30000000000000000000000000000003",
+        "question": [
+          "Bairros com mais unidades em prioridade alta de inspeção"
+        ],
+        "sql": [
+          "SELECT bairro, nome_conjunto, count(*) AS ucs_prioridade_alta\n",
+          "FROM ${catalogo}.${schema_gold}.prioridade_inspecao_uc\n",
+          "WHERE prioridade_inspecao = 'alta'\n",
+          "GROUP BY ALL\n",
+          "ORDER BY ucs_prioridade_alta DESC\n"
+        ]
+      },
+      {
+        "id": "30000000000000000000000000000004",
+        "question": [
+          "Clientes em risco de reclamar na ouvidoria"
+        ],
+        "sql": [
+          "SELECT id_cliente, nome_conjunto, bairro, qtd_chamados, qtd_mencoes_ouvidoria, motivo_predominante, ultimo_chamado_em, ultima_fala\n",
+          "FROM ${catalogo}.${schema_gold}.saude_cliente\n",
+          "WHERE risco_ouvidoria = 'alto'\n",
+          "ORDER BY qtd_mencoes_ouvidoria DESC, qtd_chamados DESC, ultimo_chamado_em DESC\n"
+        ]
+      }
+    ]
+  }
+}

@@ -16,20 +16,26 @@ CREATE OR REFRESH MATERIALIZED VIEW ${catalogo}.${schema_gold}.painel_operaciona
   ucs_com_leitura BIGINT COMMENT 'Unidades consumidoras com leitura valida no dia',
   ucs_prioridade_alta BIGINT COMMENT 'UCs do conjunto em prioridade alta hoje. Retrato atual, igual em todos os dias',
   ucs_prioridade_media BIGINT COMMENT 'UCs do conjunto em prioridade media hoje. Retrato atual, igual em todos os dias',
-  acao_recomendada STRING COMMENT 'Primeira acao para o gestor de operacoes'
+  acao_recomendada STRING COMMENT 'Primeira acao para o gestor de operacoes',
+  maior_interrupcao_horas DOUBLE COMMENT 'Duracao em horas da pior interrupcao do dia',
+  causa_predominante STRING COMMENT 'Causa mais frequente das interrupcoes do dia',
+  qtd_chamados_negativos BIGINT COMMENT 'Ligacoes com tom de insatisfacao'
 )
 COMMENT 'O que aconteceu no dia e o que precisa de acao? Uma linha por conjunto e dia'
 AS WITH rede AS (
   SELECT id_conjunto, data_evento AS data,
     count(*) AS qtd_interrupcoes,
     sum(qtd_ucs_afetadas) AS ucs_afetadas,
-    sum(uc_horas_interrompidas) AS uc_horas_interrompidas
+    sum(uc_horas_interrompidas) AS uc_horas_interrompidas,
+    max(duracao_horas) AS maior_interrupcao_horas,
+    mode(causa, true) AS causa_predominante
   FROM ${catalogo}.${schema_silver}.interrupcoes_validas
   GROUP BY ALL
 ),
 atendimento AS (
   SELECT id_conjunto, data_chamado AS data,
     count(*) AS qtd_chamados,
+    count_if(sentimento = 'negative') AS qtd_chamados_negativos,
     count_if(risco_a_saude) AS qtd_chamados_risco_saude,
     count_if(ameacou_ouvidoria) AS qtd_mencoes_ouvidoria
   FROM ${catalogo}.${schema_silver}.chamados_enriquecidos
@@ -75,7 +81,10 @@ SELECT
     WHEN d.qtd_interrupcoes > 0 THEN 'Acompanhar o impacto na rede'
     WHEN i.ucs_prioridade_alta > 0 THEN 'Programar inspecao tecnica'
     ELSE 'Sem acao'
-  END AS acao_recomendada
+  END AS acao_recomendada,
+  coalesce(d.maior_interrupcao_horas, 0) AS maior_interrupcao_horas,
+  d.causa_predominante,
+  coalesce(d.qtd_chamados_negativos, 0) AS qtd_chamados_negativos
 FROM dia d
 LEFT JOIN cadastro c USING (id_conjunto)
 LEFT JOIN inspecao i USING (id_conjunto);
