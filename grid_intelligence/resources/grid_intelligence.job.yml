@@ -2,6 +2,11 @@ resources:
   jobs:
     grid_intelligence_job:
       name: grid_intelligence
+      parameters:
+        - name: municipio
+          default: Campinas
+        - name: usar_ia
+          default: "true"
       tasks:
         - task_key: pipeline
           pipeline_task:
@@ -24,5 +29,14 @@ resources:
             file:
               path: ../src/sql/metric_view_continuidade.sql
             parameters:
+              catalogo: ${var.catalog}
+              schema_gold: ${resources.schemas.gold.name}
+        - task_key: relatorio_executivo
+          depends_on:
+            - task_key: mascara_dado_pessoal
+            - task_key: metric_view_continuidade
+          notebook_task:
+            notebook_path: ../src/notebooks/relatorio_executivo.py
+            base_parameters:
               catalogo: ${var.catalog}
               schema_gold: ${resources.schemas.gold.name}
